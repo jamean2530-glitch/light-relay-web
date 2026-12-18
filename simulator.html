@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ตัวจำลองบอร์ด NodeMCU ESP8266 (เชื่อมต่อ Supabase จริง)</title>
+  <script src="config.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 20px 16px; background: var(--bg); color: var(--text); display: flex; justify-content: center; min-height: 100vh; }
+    .wrap { width: 100%; max-width: 620px; display: flex; flex-direction: column; gap: 14px; }
+    .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+    h1 { margin: 0; font-size: 18px; }
+    .sub { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .btn { border: 1px solid var(--border); background: var(--card); color: var(--text); padding: 7px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; text-decoration: none; }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .bulb-box { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .bulb { width: 64px; height: 64px; border-radius: 50%; background: #334155; border: 3px solid #475569; transition: 0.25s; flex-shrink: 0; }
+    .bulb.on { background: #fde047; border-color: #facc15; box-shadow: 0 0 28px rgba(250, 204, 21, 0.75); }
+    input[type="range"] { width: 100%; accent-color: var(--primary); margin-top: 8px; }
+    .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; }
+    .stat-k { font-size: 12px; color: var(--muted); }
+    .stat-v { font-size: 18px; font-weight: 700; margin-top: 4px; }
+    .log { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); background: #020617; padding: 10px; border-radius: 8px; max-height: 140px; overflow-y: auto; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>🔌 Virtual NodeMCU ESP8266 Simulator</h1>
+        <p class="sub">จำลองการทำงานของบอร์ด + LDR + Relay คุยกับ Supabase จริง (สำหรับทดสอบก่อนมีบอร์ด)</p>
+      </div>
+      <a href="index.html" class="btn btn-primary">📊 กลับหน้าเว็บหลัก</a>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; font-size:14px; font-weight:600;">
+        <span>☀️ จำลองความเข้มแสงที่เซนเซอร์ LDR (ขา A0)</span>
+        <span id="ldrPct" style="color:var(--primary); font-size:20px;">65%</span>
+      </div>
+      <input id="ldrSlider" type="range" min="0" max="100" value="65" oninput="onSlider(this.value)" />
+      <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-top:4px;">
+        <span>0% (มืดสนิท)</span>
+        <span>50% (ร่ม)</span>
+        <span>100% (สว่างจ้า)</span>
+      </div>
+    </div>
+
+    <div class="card bulb-box">
+      <div>
+        <div style="font-size:12px; color:var(--muted);">สถานะหลอดไฟ LED จำลอง (ผ่าน Relay ขา D1)</div>
+        <div id="relayText" style="font-size:22px; font-weight:700; margin-top:4px; color:var(--muted);">ปิดอยู่ (OFF)</div>
+        <div id="statusMsg" style="font-size:12px; color:var(--muted); margin-top:4px;">กำลังเชื่อมต่อ Supabase...</div>
+      </div>
+      <div id="bulb" class="bulb"></div>
+    </div>
+
+    <div class="card row">
+      <div>
+        <div class="stat-k">โหมดจากเว็บ</div>
+        <div id="modeVal" class="stat-v">-</div>
+      </div>
+      <div>
+        <div class="stat-k">เกณฑ์ Auto</div>
+        <div id="thVal" class="stat-v" style="color:var(--warning);">-</div>
+      </div>
+      <div>
+        <div class="stat-k">ส่งกราฟล่าสุด</div>
+        <div id="logCount" class="stat-v" style="color:var(--success);">0</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-size:12px; color:var(--muted); margin-bottom:6px;">Serial Monitor จำลอง (ESP8266 &harr; Supabase):</div>
+      <div id="serialLog" class="log">เริ่มต้นตัวจำลองบอร์ด...<br/></div>
+    </div>
+  </div>
+
+  <script>
+    const cfg = window.SUPABASE_CONFIG || {};
+    const SB_URL = (localStorage.getItem('iot_supabase_url') || cfg.url || '').replace(/\/+$/, '');
+    const SB_KEY = localStorage.getItem('iot_supabase_key') || cfg.anonKey || '';
+
+    let ldrLight = 65;
+    let tickCount = 0;
+    let logSent = 0;
+
+    function addLog(msg) {
+      const box = document.getElementById('serialLog');
+      const t = new Date().toLocaleTimeString('th-TH');
+      box.innerHTML += `[${t}] ${msg}<br/>`;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function onSlider(val) {
+      ldrLight = parseInt(val, 10);
+      document.getElementById('ldrPct').textContent = ldrLight + '%';
+    }
+
+    async function sb(path, options = {}) {
+      const headers = {
+        'apikey': SB_KEY,
+        'Content-Type': 'application/json',
+        ...(options.headers || {})
+      };
+      if (SB_KEY.startsWith('eyJ')) {
+        headers['Authorization'] = `Bearer ${SB_KEY}`;
+      }
+      const res = await fetch(`${SB_URL}/rest/v1/${path}`, { ...options, headers });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const txt = await res.text();
+      return txt ? JSON.parse(txt) : null;
+    }
+
+    async function loopBoard() {
+      try {
+        const rows = await sb('device_state?id=eq.1&select=*');
+        if (!rows || rows.length === 0) {
+          document.getElementById('statusMsg').textContent = 'ไม่พบแถว id=1 (กรุณารัน supabase_setup.sql)';
+          return;
+        }
+        const dev = rows[0];
+        const relayOn = dev.mode === 'auto' ? (ldrLight < dev.threshold) : dev.manual_relay;
+
+        document.getElementById('modeVal').textContent = dev.mode.toUpperCase();
+        document.getElementById('thVal').textContent = '< ' + dev.threshold + '%';
+
+        const bulb = document.getElementById('bulb');
+        const rt = document.getElementById('relayText');
+        if (relayOn) {
+          bulb.classList.add('on');
+          rt.textContent = 'เปิดสว่าง (ON)';
+          rt.style.color = '#22c55e';
+        } else {
+          bulb.classList.remove('on');
+          rt.textContent = 'ปิดอยู่ (OFF)';
+          rt.style.color = '#94a3b8';
+        }
+
+        await sb('device_state?id=eq.1', {
+          method: 'PATCH',
+          body: JSON.stringify({
+            current_light: ldrLight,
+            relay_on: relayOn,
+            updated_at: new Date().toISOString()
+          })
+        });
+
+        tickCount++;
+        if (tickCount % 2 === 1) {
+          await sb('light_logs', {
+            method: 'POST',
+            body: JSON.stringify({ light: ldrLight, relay_on: relayOn, mode: dev.mode })
+          });
+          logSent++;
+          document.getElementById('logCount').textContent = logSent;
+        }
+
+        document.getElementById('statusMsg').textContent = 'เชื่อมต่อ Supabase ปกติ (ซิงค์ทุก 2 วินาที)';
+        addLog(`Light=${ldrLight}% | Mode=${dev.mode} | Relay=${relayOn ? 'ON' : 'OFF'}`);
+      } catch (err) {
+        document.getElementById('statusMsg').textContent = 'Error: ' + err.message;
+        addLog('ERR: ' + err.message);
+      }
+    }
+
+    loopBoard();
+    setInterval(loopBoard, 2000);
+  </script>
+</body>
+</html>
