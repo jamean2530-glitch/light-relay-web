@@ -3,156 +3,705 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบควบคุมไฟอัตโนมัติ 2 ระบบ (Supabase + GitHub Pages)</title>
+  <title>Smart Light Control — ระบบควบคุมไฟ 2 ระบบ</title>
   <script src="config.js"></script>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --border: #334155;
+      --bg: #070b14;
+      --bg-grad: radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.12), transparent 40%),
+                 radial-gradient(circle at 85% 80%, rgba(59, 130, 246, 0.12), transparent 45%);
+      --card: rgba(17, 24, 39, 0.82);
+      --card-solid: #111827;
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(148, 163, 184, 0.28);
       --text: #f8fafc;
       --muted: #94a3b8;
       --primary: #3b82f6;
+      --cyan: #38bdf8;
       --success: #22c55e;
       --warning: #f59e0b;
       --danger: #ef4444;
-      --chart: #38bdf8;
     }
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; padding: 20px 16px; background: var(--bg); color: var(--text); display: flex; justify-content: center; min-height: 100vh; }
-    .app { width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 16px; }
-    .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
-    .title-wrap h1 { margin: 0; font-size: 20px; font-weight: 700; }
-    .title-wrap p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
-    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    .badge { font-size: 12px; padding: 5px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); display: inline-flex; align-items: center; gap: 6px; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-    .dot.ok { background: var(--success); }
-    .dot.err { background: var(--danger); }
-    .btn { border: 1px solid var(--border); background: var(--card); color: var(--text); padding: 7px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; }
-    .btn:hover { border-color: var(--primary); }
-    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
-    .seg { display: inline-flex; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 3px; }
-    .seg button { border: none; background: transparent; color: var(--muted); padding: 7px 14px; border-radius: 7px; cursor: pointer; font-size: 13px; font-weight: 600; transition: 0.15s; }
-    .seg button.active { background: var(--primary); color: #fff; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
-    .label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-    .value { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .switch-btn { width: 100%; display: flex; justify-content: space-between; align-items: center; cursor: pointer; text-align: left; color: inherit; transition: 0.2s; }
-    .switch-btn.on { border-color: var(--success); }
-    .track { width: 54px; height: 28px; background: #475569; border-radius: 999px; padding: 3px; transition: 0.2s; flex-shrink: 0; }
-    .switch-btn.on .track { background: var(--success); }
-    .thumb { width: 22px; height: 22px; background: #fff; border-radius: 50%; transition: 0.2s; }
-    .switch-btn.on .thumb { transform: translateX(26px); }
-    .status-on { color: var(--success); }
-    .status-off { color: var(--muted); }
-    .chart-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; }
-    svg { width: 100%; height: 210px; display: block; }
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
+
+    * {
+      box-sizing: border-box;
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Noto Sans Thai", sans-serif;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      width: 100%;
+      background-color: var(--bg);
+      background-image: var(--bg-grad);
+      color: var(--text);
+    }
+
+    .shell {
+      width: 100%;
+      min-height: 100vh;
+      padding: 18px 24px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 20px;
+      background: var(--card);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.35);
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand p {
+      margin: 3px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge {
+      font-size: 13px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border-strong);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 500;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .dot.ok {
+      background: var(--success);
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.8);
+    }
+
+    .dot.err {
+      background: var(--danger);
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.7);
+    }
+
+    .btn {
+      border: 1px solid var(--border-strong);
+      background: rgba(30, 41, 59, 0.75);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.18s ease;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn:hover {
+      border-color: var(--cyan);
+      background: rgba(30, 41, 59, 1);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      border-color: #60a5fa;
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(59, 130, 246, 0.35);
+    }
+
+    /* Fullscreen Responsive Dashboard Grid */
+    .dashboard {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 18px;
+      min-height: 0;
+    }
+
+    .left-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .card {
+      background: var(--card);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* 2-System Mode Cards */
+    .mode-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .mode-btn {
+      border: 1px solid var(--border-strong);
+      background: rgba(15, 23, 42, 0.65);
+      color: var(--muted);
+      padding: 14px 12px;
+      border-radius: 14px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .mode-btn strong {
+      font-size: 15px;
+      color: var(--text);
+    }
+
+    .mode-btn span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .mode-btn.active {
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.22), rgba(6, 182, 212, 0.16));
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35), 0 8px 20px rgba(14, 165, 233, 0.18);
+    }
+
+    .mode-btn.active strong {
+      color: #fff;
+    }
+
+    /* Power Switch Card */
+    .power-card {
+      cursor: pointer;
+      width: 100%;
+      text-align: left;
+      color: inherit;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      transition: all 0.25s ease;
+      border: 1px solid var(--border);
+    }
+
+    .power-card:hover {
+      border-color: var(--border-strong);
+    }
+
+    .power-card.on {
+      border-color: rgba(34, 197, 94, 0.65);
+      background: linear-gradient(135deg, rgba(20, 83, 45, 0.38), rgba(17, 24, 39, 0.88));
+      box-shadow: 0 0 28px rgba(34, 197, 94, 0.14);
+    }
+
+    .bulb-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .bulb-orb {
+      width: 54px;
+      height: 54px;
+      border-radius: 16px;
+      background: rgba(51, 65, 85, 0.6);
+      border: 1px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      transition: all 0.25s ease;
+      flex-shrink: 0;
+    }
+
+    .power-card.on .bulb-orb {
+      background: radial-gradient(circle, #fef08a, #eab308);
+      border-color: #fde047;
+      box-shadow: 0 0 24px rgba(250, 204, 21, 0.65);
+    }
+
+    .power-status {
+      font-size: 22px;
+      font-weight: 700;
+    }
+
+    .power-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .track {
+      width: 64px;
+      height: 34px;
+      background: #334155;
+      border-radius: 999px;
+      padding: 4px;
+      transition: 0.25s;
+      flex-shrink: 0;
+    }
+
+    .power-card.on .track {
+      background: var(--success);
+    }
+
+    .thumb {
+      width: 26px;
+      height: 26px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.25s;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    }
+
+    .power-card.on .thumb {
+      transform: translateX(30px);
+    }
+
+    /* Brightness & Threshold */
+    .metric-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .big-num {
+      font-size: 40px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      background: linear-gradient(90deg, #f8fafc, #38bdf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1.1;
+    }
+
+    .bar-bg {
+      position: relative;
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--border);
+      margin: 14px 0 16px;
+      overflow: visible;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #3b82f6, #38bdf8);
+      transition: width 0.35s ease;
+      width: 0%;
+    }
+
+    .bar-marker {
+      position: absolute;
+      top: -4px;
+      bottom: -4px;
+      width: 3px;
+      border-radius: 2px;
+      background: var(--warning);
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.8);
+      left: 40%;
+      transition: left 0.2s ease;
+    }
+
+    .th-box {
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .th-box input[type="range"] {
+      width: 100%;
+      accent-color: var(--warning);
+      cursor: pointer;
+    }
+
+    /* Fullscreen Chart Card */
+    .chart-card {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 380px;
+    }
+
+    .chart-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .chart-header h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 3px;
+      border-radius: 2px;
+    }
+
+    .chart-wrap {
+      flex: 1;
+      display: flex;
+      align-items: stretch;
+      min-height: 260px;
+    }
+
+    .chart-wrap svg {
+      width: 100%;
+      height: 100%;
+      min-height: 260px;
+      display: block;
+    }
+
+    .chart-footer {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .mini-stat {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .mini-stat .k {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .mini-stat .v {
+      font-size: 16px;
+      font-weight: 700;
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+    }
+
     .modal-backdrop.open { display: flex; }
-    .modal { width: 100%; max-width: 440px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
-    .modal h2 { margin: 0; font-size: 17px; }
-    .field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
-    .field input { background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 9px 10px; border-radius: 8px; font-size: 13px; }
-    .th-row { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
-    .th-row input[type="range"] { flex: 1; accent-color: var(--warning); }
+
+    .modal {
+      width: 100%;
+      max-width: 460px;
+      background: var(--card-solid);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+
+    .modal h2 { margin: 0; font-size: 18px; }
+    .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+    .field input {
+      background: #070b14;
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+    }
+
+    @media (max-width: 980px) {
+      .shell { padding: 14px; }
+      .dashboard { grid-template-columns: 1fr; }
+      .chart-card { min-height: 340px; }
+      .chart-footer { grid-template-columns: repeat(2, 1fr); }
+    }
   </style>
 </head>
 <body>
-  <div class="app">
-    <div class="topbar">
-      <div class="title-wrap">
-        <h1>ระบบเปิด-ปิดไฟตามแสง 2 ระบบ</h1>
-        <p>Web GUI (GitHub Pages) + Supabase Cloud Server + NodeMCU ESP8266</p>
+  <div class="shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">💡</div>
+        <div>
+          <h1>Smart Light Control — 2 ระบบ</h1>
+          <p>Web Dashboard (GitHub Pages) &bull; Supabase Cloud &bull; NodeMCU ESP8266</p>
+        </div>
       </div>
       <div class="actions">
         <span class="badge"><span id="connDot" class="dot"></span><span id="connText">กำลังเชื่อมต่อ...</span></span>
         <button id="demoBtn" class="btn" onclick="toggleDemo()">🎮 โหมดจำลอง (Demo)</button>
-        <a href="simulator.html" target="_blank" class="btn" style="text-decoration:none;">🔌 จำลองบอร์ด</a>
-        <button class="btn" onclick="openSettings()">⚙️ ตั้งค่า Supabase</button>
+        <a href="simulator.html" target="_blank" class="btn">🔌 จำลองบอร์ด</a>
+        <button class="btn" onclick="openSettings()">⚙️ ตั้งค่า</button>
       </div>
-    </div>
+    </header>
 
-    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
-      <div class="seg">
-        <button id="btnAuto" class="active" onclick="setMode('auto')">1. Auto (ตามแสง)</button>
-        <button id="btnManual" onclick="setMode('manual')">2. Manual (คุมเอง)</button>
-      </div>
-      <span id="lastSync" style="font-size:12px; color:var(--muted);">อัปเดตล่าสุด: -</span>
-    </div>
-
-    <div class="grid">
-      <button id="powerBtn" class="card switch-btn" onclick="togglePower()">
-        <div>
-          <div class="label">สวิตช์หลอดไฟ (GUI)</div>
-          <div id="powerText" class="value status-off" style="font-size:20px;">ปิดอยู่ (OFF)</div>
+    <!-- Main Fullscreen Dashboard -->
+    <main class="dashboard">
+      <!-- Left Controls -->
+      <section class="left-col">
+        <!-- 2-System Mode Selector -->
+        <div class="card">
+          <div class="card-title">
+            <span>เลือกระบบการทำงาน (2 ระบบ)</span>
+            <span id="modeTag" style="color:var(--cyan);">AUTO</span>
+          </div>
+          <div class="mode-grid">
+            <button id="btnAuto" class="mode-btn active" onclick="setMode('auto')">
+              <strong>1. Auto</strong>
+              <span>อัตโนมัติตามแสง LDR</span>
+            </button>
+            <button id="btnManual" class="mode-btn" onclick="setMode('manual')">
+              <strong>2. Manual</strong>
+              <span>กดควบคุมเองผ่านเว็บ</span>
+            </button>
+          </div>
         </div>
-        <div class="track"><div class="thumb"></div></div>
-      </button>
 
-      <div class="card">
-        <div class="label">ความสว่างปัจจุบัน (LDR)</div>
-        <div id="lightVal" class="value">--%</div>
-      </div>
+        <!-- Big Tactile Power Switch -->
+        <button id="powerBtn" class="card power-card" onclick="togglePower()">
+          <div class="bulb-wrap">
+            <div class="bulb-orb">💡</div>
+            <div>
+              <div style="font-size:12px; color:var(--muted);">สวิตช์หลอดไฟ (GUI Relay D1)</div>
+              <div id="powerText" class="power-status" style="color:var(--muted);">ปิดอยู่ (OFF)</div>
+              <div id="powerHint" class="power-sub">กดเพื่อสลับเป็น Manual และเปิด/ปิดไฟ</div>
+            </div>
+          </div>
+          <div class="track"><div class="thumb"></div></div>
+        </button>
 
-      <div class="card">
-        <div class="label">เกณฑ์เปิดไฟอัตโนมัติ (Auto)</div>
-        <div class="value" style="color:var(--warning); font-size:22px;">&lt; <span id="thVal">40</span>%</div>
-        <div class="th-row">
-          <input id="thSlider" type="range" min="10" max="90" value="40" onchange="updateThreshold(this.value)" oninput="document.getElementById('thVal').textContent=this.value" />
+        <!-- Brightness + Threshold Control -->
+        <div class="card" style="flex:1; display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <div class="card-title">
+              <span>ความสว่างจากเซนเซอร์ LDR</span>
+              <span style="color:var(--muted);">ขา A0 (ADC)</span>
+            </div>
+            <div class="metric-row">
+              <div id="lightVal" class="big-num">--%</div>
+              <div style="text-align:right;">
+                <div style="font-size:12px; color:var(--muted);">สภาพแสงตอนนี้</div>
+                <div id="lightDesc" style="font-size:14px; font-weight:600; color:var(--cyan);">-</div>
+              </div>
+            </div>
+            <div class="bar-bg">
+              <div id="lightBar" class="bar-fill"></div>
+              <div id="thMarker" class="bar-marker"></div>
+            </div>
+          </div>
+
+          <div class="th-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px;">
+              <span style="color:var(--muted);">เกณฑ์เปิดไฟอัตโนมัติ (Auto)</span>
+              <strong style="color:var(--warning); font-size:15px;">ต่ำกว่า &lt; <span id="thVal">40</span>%</strong>
+            </div>
+            <input id="thSlider" type="range" min="10" max="90" value="40"
+              onchange="updateThreshold(this.value)"
+              oninput="previewThreshold(this.value)" />
+            <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--muted);">
+              <span>10% (มืดมากค่อยเปิด)</span>
+              <span>90% (ครึ้มนิดเดียวก็เปิด)</span>
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
+      </section>
 
-    <div class="card">
-      <div class="chart-head">
-        <span style="font-weight:600;">กราฟความสว่างย้อนหลัง Real-time (%)</span>
-        <span style="font-size:12px; color:var(--muted);">เส้นประสีส้ม = เกณฑ์เปิดไฟอัตโนมัติ</span>
-      </div>
-      <svg viewBox="0 0 640 200">
-        <defs>
-          <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28" />
-            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.02" />
-          </linearGradient>
-        </defs>
-        <g stroke="#334155" stroke-width="1">
-          <line x1="42" y1="15" x2="620" y2="15" />
-          <line x1="42" y1="90" x2="620" y2="90" />
-          <line x1="42" y1="165" x2="620" y2="165" />
-        </g>
-        <g fill="#94a3b8" font-size="12" text-anchor="end">
-          <text x="35" y="19">100</text>
-          <text x="35" y="94">50</text>
-          <text x="35" y="169">0</text>
-        </g>
-        <line id="thLine" x1="42" y1="105" x2="620" y2="105" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="5,4" />
-        <path id="areaPath" d="" fill="url(#areaGrad)" />
-        <path id="linePath" d="" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-        <g id="dotsGroup"></g>
-        <text id="xHint" x="331" y="190" fill="#94a3b8" font-size="12" text-anchor="middle">กำลังรอข้อมูลจาก Supabase...</text>
-      </svg>
-    </div>
+      <!-- Right Full-Height Real-time Graph -->
+      <section class="right-col">
+        <div class="card chart-card">
+          <div class="chart-header">
+            <div>
+              <h2>กราฟความสว่างแบบ Real-time (%)</h2>
+              <div id="xHint" style="font-size:12px; color:var(--muted); margin-top:2px;">กำลังรอข้อมูลจาก Supabase...</div>
+            </div>
+            <div class="legend">
+              <span class="legend-item"><span class="swatch" style="background:var(--cyan);"></span>ความสว่าง (%)</span>
+              <span class="legend-item"><span class="swatch" style="background:var(--warning); border-top:2px dashed var(--warning); height:0;"></span>เกณฑ์เปิดไฟ Auto</span>
+              <span class="legend-item"><span class="dot" style="background:var(--warning); width:8px; height:8px;"></span>ต่ำกว่าเกณฑ์ (ไฟติด)</span>
+            </div>
+          </div>
+
+          <div class="chart-wrap">
+            <svg viewBox="0 0 860 320" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.35" />
+                  <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.01" />
+                </linearGradient>
+              </defs>
+              <!-- Horizontal Grid -->
+              <g stroke="rgba(148,163,184,0.14)" stroke-width="1">
+                <line x1="48" y1="20" x2="840" y2="20" />
+                <line x1="48" y1="85" x2="840" y2="85" />
+                <line x1="48" y1="150" x2="840" y2="150" />
+                <line x1="48" y1="215" x2="840" y2="215" />
+                <line x1="48" y1="280" x2="840" y2="280" />
+              </g>
+              <!-- Y-axis Labels -->
+              <g fill="#94a3b8" font-size="12" text-anchor="end">
+                <text x="40" y="24">100%</text>
+                <text x="40" y="89">75%</text>
+                <text x="40" y="154">50%</text>
+                <text x="40" y="219">25%</text>
+                <text x="40" y="284">0%</text>
+              </g>
+              <!-- Threshold line (y = 280 - (th/100)*260) -->
+              <line id="thLine" x1="48" y1="176" x2="840" y2="176" stroke="#f59e0b" stroke-width="2" stroke-dasharray="7,5" />
+              <path id="areaPath" d="" fill="url(#areaGrad)" />
+              <path id="linePath" d="" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+              <g id="dotsGroup"></g>
+            </svg>
+          </div>
+
+          <!-- Bottom Telemetry Summary -->
+          <div class="chart-footer">
+            <div class="mini-stat">
+              <div class="k">สูงสุดในช่วง</div>
+              <div id="statMax" class="v" style="color:var(--cyan);">--%</div>
+            </div>
+            <div class="mini-stat">
+              <div class="k">ต่ำสุดในช่วง</div>
+              <div id="statMin" class="v" style="color:var(--warning);">--%</div>
+            </div>
+            <div class="mini-stat">
+              <div class="k">จำนวนข้อมูลบนกราฟ</div>
+              <div id="statCount" class="v">0 จุด</div>
+            </div>
+            <div class="mini-stat">
+              <div class="k">อัปเดตล่าสุด</div>
+              <div id="lastSync" class="v" style="font-size:14px;">-</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
   </div>
 
   <!-- Settings Modal -->
   <div id="settingsModal" class="modal-backdrop">
     <div class="modal">
       <h2>ตั้งค่าการเชื่อมต่อ Supabase</h2>
-      <p style="margin:0; font-size:12px; color:var(--muted);">
-        นำค่า Project URL และ anon public key จากหน้า Settings &rarr; API ใน Supabase มาวางได้เลย (หรือใส่ถาวรในไฟล์ <code>config.js</code>)
+      <p style="margin:0; font-size:13px; color:var(--muted);">
+        นำ Project URL และ Publishable / anon key จาก Supabase มาใส่ได้เลย หรือกดปุ่ม "ใช้ค่า config.js" เพื่อรีเซ็ตกลับค่าเริ่มต้น
       </p>
       <div class="field">
         <label>Supabase Project URL</label>
         <input id="cfgUrl" type="text" placeholder="https://xxxxxxxxxxxx.supabase.co" />
       </div>
       <div class="field">
-        <label>Supabase Anon Key</label>
-        <input id="cfgKey" type="password" placeholder="eyJhbGciOi..." />
+        <label>Supabase Publishable / Anon Key</label>
+        <input id="cfgKey" type="password" placeholder="sb_publishable_..." />
       </div>
       <div style="display:flex; justify-content:space-between; gap:8px; margin-top:4px; flex-wrap:wrap;">
-        <button class="btn" onclick="resetSettings()" title="ล้างค่าที่บันทึกไว้ในเบราว์เซอร์">ใช้ค่า config.js</button>
+        <button class="btn" onclick="resetSettings()">ใช้ค่า config.js</button>
         <div style="display:flex; gap:8px;">
           <button class="btn" onclick="closeSettings()">ยกเลิก</button>
           <button class="btn btn-primary" onclick="saveSettings()">บันทึกและเชื่อมต่อ</button>
@@ -167,6 +716,15 @@
     let state = { mode: 'auto', manual_relay: false, relay_on: false, current_light: 0, threshold: 40 };
     let logs = [];
     let demoMode = false;
+
+    function previewThreshold(val) {
+      document.getElementById('thVal').textContent = val;
+      document.getElementById('thMarker').style.left = val + '%';
+      const thY = 280 - (val / 100) * 260;
+      const thLine = document.getElementById('thLine');
+      thLine.setAttribute('y1', thY);
+      thLine.setAttribute('y2', thY);
+    }
 
     function toggleDemo() {
       demoMode = !demoMode;
@@ -214,6 +772,9 @@
       localStorage.removeItem(LS_URL);
       localStorage.removeItem(LS_KEY);
       demoMode = false;
+      const btn = document.getElementById('demoBtn');
+      btn.classList.remove('btn-primary');
+      btn.textContent = '🎮 โหมดจำลอง (Demo)';
       logs = [];
       closeSettings();
       syncAll();
@@ -244,36 +805,44 @@
       if (key.startsWith('eyJ')) {
         headers['Authorization'] = `Bearer ${key}`;
       }
-      const res = await fetch(`${url}/rest/v1/${path}`, {
-        ...options,
-        headers
-      });
+      const res = await fetch(`${url}/rest/v1/${path}`, { ...options, headers });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const txt = await res.text();
       return txt ? JSON.parse(txt) : null;
     }
 
     function render() {
-      document.getElementById('lightVal').textContent = state.current_light + '%';
+      const light = state.current_light;
+      document.getElementById('lightVal').textContent = light + '%';
+      document.getElementById('lightBar').style.width = light + '%';
+      document.getElementById('lightDesc').textContent =
+        light < state.threshold ? 'มืด (ต่ำกว่าเกณฑ์)' : (light >= 75 ? 'สว่างมาก' : 'แสงปกติ');
+      document.getElementById('lightDesc').style.color = light < state.threshold ? 'var(--warning)' : 'var(--cyan)';
+
       document.getElementById('thVal').textContent = state.threshold;
       document.getElementById('thSlider').value = state.threshold;
-      document.getElementById('btnAuto').className = state.mode === 'auto' ? 'active' : '';
-      document.getElementById('btnManual').className = state.mode === 'manual' ? 'active' : '';
+      document.getElementById('thMarker').style.left = state.threshold + '%';
+
+      document.getElementById('btnAuto').className = 'mode-btn' + (state.mode === 'auto' ? ' active' : '');
+      document.getElementById('btnManual').className = 'mode-btn' + (state.mode === 'manual' ? ' active' : '');
+      document.getElementById('modeTag').textContent = state.mode === 'auto' ? 'AUTO (ตามแสง)' : 'MANUAL (คุมเอง)';
 
       const pb = document.getElementById('powerBtn');
       const pt = document.getElementById('powerText');
+      const ph = document.getElementById('powerHint');
       if (state.relay_on) {
         pb.classList.add('on');
-        pt.textContent = 'เปิดอยู่ (ON)';
-        pt.className = 'value status-on';
+        pt.textContent = 'เปิดสว่าง (ON)';
+        pt.style.color = 'var(--success)';
+        ph.textContent = state.mode === 'auto' ? 'เปิดอัตโนมัติ (กดเพื่อสลับคุมเอง)' : 'เปิดอยู่โดยคำสั่ง Manual';
       } else {
         pb.classList.remove('on');
         pt.textContent = 'ปิดอยู่ (OFF)';
-        pt.className = 'value status-off';
+        pt.style.color = 'var(--muted)';
+        ph.textContent = state.mode === 'auto' ? 'รอแสงต่ำกว่าเกณฑ์ (หรือกดเปิดเอง)' : 'ปิดอยู่โดยคำสั่ง Manual';
       }
-      pt.style.fontSize = '20px';
 
-      const thY = 165 - (state.threshold / 100) * 150;
+      const thY = 280 - (state.threshold / 100) * 260;
       const thLine = document.getElementById('thLine');
       thLine.setAttribute('y1', thY);
       thLine.setAttribute('y2', thY);
@@ -282,29 +851,56 @@
       dotsGroup.innerHTML = '';
 
       if (logs.length > 0) {
-        const xStart = 48, xEnd = 612;
+        const vals = logs.map(l => l.light);
+        document.getElementById('statMax').textContent = Math.max(...vals) + '%';
+        document.getElementById('statMin').textContent = Math.min(...vals) + '%';
+        document.getElementById('statCount').textContent = logs.length + ' จุด';
+
+        const xStart = 60, xEnd = 830;
         const step = logs.length > 1 ? (xEnd - xStart) / (logs.length - 1) : 0;
         const pts = logs.map((item, i) => ({
           x: xStart + i * step,
-          y: 165 - (Math.max(0, Math.min(100, item.light)) / 100) * 150,
+          y: 280 - (Math.max(0, Math.min(100, item.light)) / 100) * 260,
           val: item.light
         }));
 
         if (pts.length > 1) {
           const dLine = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
-          const dArea = `${dLine} L ${pts[pts.length - 1].x.toFixed(1)} 165 L ${pts[0].x.toFixed(1)} 165 Z`;
+          const dArea = `${dLine} L ${pts[pts.length - 1].x.toFixed(1)} 280 L ${pts[0].x.toFixed(1)} 280 Z`;
           document.getElementById('linePath').setAttribute('d', dLine);
           document.getElementById('areaPath').setAttribute('d', dArea);
         }
         pts.forEach((p, i) => {
+          const isLast = i === pts.length - 1;
+          const color = p.val < state.threshold ? '#f59e0b' : '#38bdf8';
           const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
           c.setAttribute('cx', p.x.toFixed(1));
           c.setAttribute('cy', p.y.toFixed(1));
-          c.setAttribute('r', i === pts.length - 1 ? '4.5' : '3');
-          c.setAttribute('fill', p.val < state.threshold ? '#f59e0b' : '#38bdf8');
+          c.setAttribute('r', isLast ? '6' : '3.5');
+          c.setAttribute('fill', color);
+          c.setAttribute('stroke', '#070b14');
+          c.setAttribute('stroke-width', '1.5');
           dotsGroup.appendChild(c);
+
+          if (isLast || i % 3 === 0) {
+            const lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            lbl.setAttribute('x', p.x.toFixed(1));
+            lbl.setAttribute('y', Math.max(16, p.y - 10).toFixed(1));
+            lbl.setAttribute('text-anchor', 'middle');
+            lbl.setAttribute('font-size', '12');
+            lbl.setAttribute('fill', isLast ? '#f8fafc' : '#94a3b8');
+            lbl.textContent = p.val + '%';
+            dotsGroup.appendChild(lbl);
+          }
         });
-        document.getElementById('xHint').textContent = `แสดงข้อมูลล่าสุด ${logs.length} จุดจาก Supabase`;
+        document.getElementById('xHint').textContent = `แสดงข้อมูลล่าสุด ${logs.length} จุด (อัปเดตอัตโนมัติทุก 2 วินาที)`;
+      } else {
+        document.getElementById('linePath').setAttribute('d', '');
+        document.getElementById('areaPath').setAttribute('d', '');
+        document.getElementById('statMax').textContent = '--%';
+        document.getElementById('statMin').textContent = '--%';
+        document.getElementById('statCount').textContent = '0 จุด';
+        document.getElementById('xHint').textContent = 'ยังไม่มีประวัติใน light_logs (เปิดหน้า "จำลองบอร์ด" เพื่อส่งค่าเข้ากราฟได้เลย)';
       }
     }
 
@@ -316,7 +912,7 @@
         state.relay_on = state.mode === 'auto' ? (next < state.threshold) : state.manual_relay;
         logs.push({ light: next, relay_on: state.relay_on });
         if (logs.length > 20) logs.shift();
-        document.getElementById('lastSync').textContent = 'อัปเดตล่าสุด (Demo): ' + new Date().toLocaleTimeString('th-TH');
+        document.getElementById('lastSync').textContent = new Date().toLocaleTimeString('th-TH');
         render();
         return;
       }
@@ -335,7 +931,7 @@
         }
         dot.className = 'dot ok';
         txt.textContent = 'เชื่อมต่อ Supabase แล้ว';
-        document.getElementById('lastSync').textContent = 'อัปเดตล่าสุด: ' + new Date().toLocaleTimeString('th-TH');
+        document.getElementById('lastSync').textContent = new Date().toLocaleTimeString('th-TH');
         render();
       } catch (err) {
         if (err.message === 'NOT_CONFIGURED' && !demoMode && logs.length === 0) {
@@ -369,8 +965,13 @@
 
     async function setMode(m) {
       state.mode = m;
+      if (m === 'auto') {
+        state.relay_on = state.current_light < state.threshold;
+      } else {
+        state.manual_relay = state.relay_on;
+      }
       render();
-      await patchDevice({ mode: m });
+      await patchDevice({ mode: m, manual_relay: state.manual_relay, relay_on: state.relay_on });
     }
 
     async function togglePower() {
@@ -385,8 +986,11 @@
     async function updateThreshold(val) {
       const th = parseInt(val, 10);
       state.threshold = th;
+      if (state.mode === 'auto') {
+        state.relay_on = state.current_light < th;
+      }
       render();
-      await patchDevice({ threshold: th });
+      await patchDevice({ threshold: th, relay_on: state.relay_on });
     }
 
     syncAll();

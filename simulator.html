@@ -3,89 +3,134 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ตัวจำลองบอร์ด NodeMCU ESP8266 (เชื่อมต่อ Supabase จริง)</title>
+  <title>Virtual NodeMCU ESP8266 Simulator</title>
   <script src="config.js"></script>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --border: #334155;
+      --bg: #070b14;
+      --bg-grad: radial-gradient(circle at 80% 15%, rgba(34, 197, 94, 0.1), transparent 40%),
+                 radial-gradient(circle at 20% 80%, rgba(59, 130, 246, 0.12), transparent 45%);
+      --card: rgba(17, 24, 39, 0.85);
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(148, 163, 184, 0.28);
       --text: #f8fafc;
       --muted: #94a3b8;
       --primary: #3b82f6;
+      --cyan: #38bdf8;
       --success: #22c55e;
       --warning: #f59e0b;
-      --danger: #ef4444;
     }
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; padding: 20px 16px; background: var(--bg); color: var(--text); display: flex; justify-content: center; min-height: 100vh; }
-    .wrap { width: 100%; max-width: 620px; display: flex; flex-direction: column; gap: 14px; }
-    .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
-    h1 { margin: 0; font-size: 18px; }
-    .sub { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
-    .btn { border: 1px solid var(--border); background: var(--card); color: var(--text); padding: 7px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; text-decoration: none; }
-    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
-    .bulb-box { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-    .bulb { width: 64px; height: 64px; border-radius: 50%; background: #334155; border: 3px solid #475569; transition: 0.25s; flex-shrink: 0; }
-    .bulb.on { background: #fde047; border-color: #facc15; box-shadow: 0 0 28px rgba(250, 204, 21, 0.75); }
-    input[type="range"] { width: 100%; accent-color: var(--primary); margin-top: 8px; }
-    .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; }
+    * { box-sizing: border-box; font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Noto Sans Thai", sans-serif; }
+    html, body {
+      margin: 0; padding: 0; min-height: 100vh; width: 100%;
+      background-color: var(--bg); background-image: var(--bg-grad); color: var(--text);
+    }
+    .shell {
+      width: 100%; min-height: 100vh; padding: 18px 24px 24px;
+      display: flex; flex-direction: column; gap: 18px;
+    }
+    .topbar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 14px 20px; background: var(--card); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 16px;
+    }
+    h1 { margin: 0; font-size: 20px; font-weight: 700; }
+    .sub { margin: 3px 0 0; font-size: 13px; color: var(--muted); }
+    .btn {
+      border: 1px solid var(--border-strong); background: rgba(30, 41, 59, 0.85); color: var(--text);
+      padding: 9px 15px; border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 600; text-decoration: none;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #3b82f6, #2563eb); border-color: #60a5fa; color: #fff;
+    }
+    .grid {
+      flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; min-height: 0;
+    }
+    .col { display: flex; flex-direction: column; gap: 16px; }
+    .card {
+      background: var(--card); backdrop-filter: blur(12px); border: 1px solid var(--border);
+      border-radius: 18px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.28);
+    }
+    .bulb-box { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+    .bulb {
+      width: 82px; height: 82px; border-radius: 50%; background: #1e293b; border: 3px solid #475569;
+      display: flex; align-items: center; justify-content: center; font-size: 36px; transition: 0.25s; flex-shrink: 0;
+    }
+    .bulb.on {
+      background: radial-gradient(circle, #fef08a, #eab308); border-color: #fde047;
+      box-shadow: 0 0 38px rgba(250, 204, 21, 0.75);
+    }
+    input[type="range"] { width: 100%; accent-color: var(--cyan); margin-top: 14px; cursor: pointer; }
+    .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; text-align: center; }
+    .stat-box { background: rgba(15,23,42,0.65); border: 1px solid var(--border); border-radius: 12px; padding: 14px 10px; }
     .stat-k { font-size: 12px; color: var(--muted); }
-    .stat-v { font-size: 18px; font-weight: 700; margin-top: 4px; }
-    .log { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); background: #020617; padding: 10px; border-radius: 8px; max-height: 140px; overflow-y: auto; line-height: 1.5; }
+    .stat-v { font-size: 20px; font-weight: 700; margin-top: 4px; }
+    .log-card { flex: 1; display: flex; flex-direction: column; }
+    .log {
+      flex: 1; min-height: 220px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px;
+      color: #cbd5e1; background: #020617; border: 1px solid var(--border); padding: 14px; border-radius: 12px;
+      overflow-y: auto; line-height: 1.6;
+    }
+    @media (max-width: 900px) {
+      .shell { padding: 14px; }
+      .grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="top">
+  <div class="shell">
+    <div class="topbar">
       <div>
         <h1>🔌 Virtual NodeMCU ESP8266 Simulator</h1>
-        <p class="sub">จำลองการทำงานของบอร์ด + LDR + Relay คุยกับ Supabase จริง (สำหรับทดสอบก่อนมีบอร์ด)</p>
+        <p class="sub">จำลองบอร์ด + เซนเซอร์แสง LDR (A0) + Relay หลอดไฟ (D1) เชื่อมต่อ Supabase จริง</p>
       </div>
-      <a href="index.html" class="btn btn-primary">📊 กลับหน้าเว็บหลัก</a>
+      <a href="index.html" class="btn btn-primary">📊 กลับหน้าเว็บควบคุมหลัก</a>
     </div>
 
-    <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; font-size:14px; font-weight:600;">
-        <span>☀️ จำลองความเข้มแสงที่เซนเซอร์ LDR (ขา A0)</span>
-        <span id="ldrPct" style="color:var(--primary); font-size:20px;">65%</span>
-      </div>
-      <input id="ldrSlider" type="range" min="0" max="100" value="65" oninput="onSlider(this.value)" />
-      <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-top:4px;">
-        <span>0% (มืดสนิท)</span>
-        <span>50% (ร่ม)</span>
-        <span>100% (สว่างจ้า)</span>
-      </div>
-    </div>
+    <div class="grid">
+      <div class="col">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:15px; font-weight:600;">
+            <span>☀️ จำลองความเข้มแสงที่เซนเซอร์ LDR (ขา A0)</span>
+            <span id="ldrPct" style="color:var(--cyan); font-size:28px; font-weight:800;">65%</span>
+          </div>
+          <input id="ldrSlider" type="range" min="0" max="100" value="65" oninput="onSlider(this.value)" />
+          <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-top:8px;">
+            <span>0% (มืดสนิท)</span>
+            <span>50% (แสงร่ม)</span>
+            <span>100% (สว่างจ้า)</span>
+          </div>
+        </div>
 
-    <div class="card bulb-box">
-      <div>
-        <div style="font-size:12px; color:var(--muted);">สถานะหลอดไฟ LED จำลอง (ผ่าน Relay ขา D1)</div>
-        <div id="relayText" style="font-size:22px; font-weight:700; margin-top:4px; color:var(--muted);">ปิดอยู่ (OFF)</div>
-        <div id="statusMsg" style="font-size:12px; color:var(--muted); margin-top:4px;">กำลังเชื่อมต่อ Supabase...</div>
-      </div>
-      <div id="bulb" class="bulb"></div>
-    </div>
+        <div class="card bulb-box">
+          <div>
+            <div style="font-size:12px; color:var(--muted);">สถานะหลอดไฟ LED จำลอง (Relay ขา D1)</div>
+            <div id="relayText" style="font-size:26px; font-weight:800; margin-top:6px; color:var(--muted);">ปิดอยู่ (OFF)</div>
+            <div id="statusMsg" style="font-size:13px; color:var(--muted); margin-top:6px;">กำลังเชื่อมต่อ Supabase...</div>
+          </div>
+          <div id="bulb" class="bulb">💡</div>
+        </div>
 
-    <div class="card row">
-      <div>
-        <div class="stat-k">โหมดจากเว็บ</div>
-        <div id="modeVal" class="stat-v">-</div>
+        <div class="card row">
+          <div class="stat-box">
+            <div class="stat-k">โหมดจากเว็บ</div>
+            <div id="modeVal" class="stat-v">-</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-k">เกณฑ์ Auto</div>
+            <div id="thVal" class="stat-v" style="color:var(--warning);">-</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-k">ส่งจุดกราฟแล้ว</div>
+            <div id="logCount" class="stat-v" style="color:var(--success);">0</div>
+          </div>
+        </div>
       </div>
-      <div>
-        <div class="stat-k">เกณฑ์ Auto</div>
-        <div id="thVal" class="stat-v" style="color:var(--warning);">-</div>
-      </div>
-      <div>
-        <div class="stat-k">ส่งกราฟล่าสุด</div>
-        <div id="logCount" class="stat-v" style="color:var(--success);">0</div>
-      </div>
-    </div>
 
-    <div class="card">
-      <div style="font-size:12px; color:var(--muted); margin-bottom:6px;">Serial Monitor จำลอง (ESP8266 &harr; Supabase):</div>
-      <div id="serialLog" class="log">เริ่มต้นตัวจำลองบอร์ด...<br/></div>
+      <div class="card log-card">
+        <div style="font-size:14px; font-weight:600; margin-bottom:10px;">Serial Monitor จำลอง (ESP8266 &harr; Supabase)</div>
+        <div id="serialLog" class="log">เริ่มต้นตัวจำลองบอร์ด NodeMCU ESP8266...<br/></div>
+      </div>
     </div>
   </div>
 

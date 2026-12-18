@@ -62,6 +62,17 @@ GRANT SELECT, INSERT, UPDATE ON public.device_state TO anon, authenticated;
 GRANT SELECT, INSERT ON public.light_logs TO anon, authenticated;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated;
 
--- เปิดใช้งาน Realtime เพื่อให้หน้าเว็บขยับทันทีเมื่อบอร์ดอัปเดตค่า (Optional)
-ALTER PUBLICATION supabase_realtime ADD TABLE public.device_state;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.light_logs;
+-- เปิดใช้งาน Realtime เพื่อให้หน้าเว็บขยับทันทีเมื่อบอร์ดอัปเดตค่า (ป้องกัน Error หากรันซ้ำ)
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.device_state;
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.light_logs;
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END $$;
