@@ -751,6 +751,7 @@
     let state = { mode: 'auto', manual_relay: false, relay_on: false, current_light: 0, threshold: 40 };
     let logs = [];
     let demoMode = false;
+    let wifiWaiting = false;
 
     function previewThreshold(val) {
       document.getElementById('thVal').textContent = val;
@@ -793,14 +794,32 @@
     }
 
     function openWifiModal() {
-      const lbl = document.getElementById('currentWifiLabel');
-      const cur = state.wifi_ssid || 'UTTC-COMTECH (ค่าเริ่มต้น)';
-      lbl.textContent = state.wifi_apply ? `${cur} (กำลังรอเปลี่ยน...)` : cur;
+      wifiWaiting = Boolean(state.wifi_apply);
+      updateWifiModalStatus();
       document.getElementById('wifiSsid').value = state.wifi_ssid || '';
       document.getElementById('wifiPass').value = '';
       document.getElementById('wifiPassConfirm').value = '';
       document.getElementById('wifiFeedback').textContent = '';
       document.getElementById('wifiModal').classList.add('open');
+    }
+
+    function updateWifiModalStatus() {
+      const lbl = document.getElementById('currentWifiLabel');
+      if (!lbl) return;
+      const cur = state.wifi_ssid || 'UTTC-COMTECH (ค่าเริ่มต้น)';
+      if (state.wifi_apply) {
+        lbl.textContent = `${cur} (กำลังรอเปลี่ยน...)`;
+        lbl.style.color = 'var(--warning)';
+      } else {
+        lbl.textContent = `${cur} (รับคำสั่งแล้ว ✓)`;
+        lbl.style.color = 'var(--success)';
+        if (wifiWaiting) {
+          wifiWaiting = false;
+          const fb = document.getElementById('wifiFeedback');
+          fb.style.color = 'var(--success)';
+          fb.textContent = `บอร์ดรับคำสั่งแล้ว! สลับไปที่ Wi-Fi "${cur}" เรียบร้อย`;
+        }
+      }
     }
 
     function closeWifiModal() {
@@ -863,9 +882,10 @@
         });
         state.wifi_ssid = ssid;
         state.wifi_apply = true;
-        document.getElementById('currentWifiLabel').textContent = `${ssid} (ส่งคำสั่งแล้ว รอบอร์ดเชื่อมต่อ...)`;
-        fb.style.color = 'var(--success)';
-        fb.textContent = 'ส่งคำสั่งแล้ว! บอร์ดจะดึงค่าภายใน 2-3 วินาทีและสลับไปต่อ Wi-Fi ใหม่';
+        wifiWaiting = true;
+        updateWifiModalStatus();
+        fb.style.color = 'var(--cyan)';
+        fb.textContent = 'ส่งคำสั่งแล้ว! กำลังรอบอร์ดดึงค่า (ประมาณ 2-5 วินาที)...';
       } catch (err) {
         fb.style.color = 'var(--danger)';
         fb.textContent = 'ส่งคำสั่งไม่สำเร็จ: ' + err.message;
@@ -930,6 +950,9 @@
 
     function render() {
       const light = state.current_light;
+      if (document.getElementById('wifiModal').classList.contains('open')) {
+        updateWifiModalStatus();
+      }
       document.getElementById('lightVal').textContent = light + '%';
       document.getElementById('lightBar').style.width = light + '%';
       document.getElementById('lightDesc').textContent =
