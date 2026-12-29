@@ -539,6 +539,7 @@
         <span class="badge"><span id="connDot" class="dot"></span><span id="connText">กำลังเชื่อมต่อ...</span></span>
         <button id="demoBtn" class="btn" onclick="toggleDemo()">🎮 โหมดจำลอง (Demo)</button>
         <a href="simulator.html" target="_blank" class="btn">🔌 จำลองบอร์ด</a>
+        <button class="btn" onclick="openWifiModal()">📶 ตั้งค่า Wi-Fi</button>
         <button class="btn" onclick="openSettings()">⚙️ ตั้งค่า</button>
       </div>
     </header>
@@ -685,6 +686,40 @@
     </main>
   </div>
 
+  <!-- Wi-Fi Config Modal -->
+  <div id="wifiModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>ตั้งค่า Wi-Fi ของบอร์ด ESP8266</h2>
+      <p style="margin:0; font-size:13px; color:var(--muted);">
+        กรอกชื่อ Wi-Fi (รองรับเฉพาะคลื่น <strong>2.4GHz</strong>) และรหัสผ่าน แล้วกดยืนยันเพื่อส่งคำสั่งผ่าน Supabase ให้บอร์ดเปลี่ยนไปเชื่อมต่อ Wi-Fi ใหม่ (ถ้าต่อไม่ติด บอร์ดจะสลับกลับ Wi-Fi เดิมให้อัตโนมัติ)
+      </p>
+      <div id="wifiStatusBox" style="font-size:12px; padding:10px 12px; border-radius:10px; background:rgba(15,23,42,0.85); border:1px solid var(--border-strong); color:var(--cyan);">
+        Wi-Fi ปัจจุบัน: <strong id="currentWifiLabel">-</strong>
+      </div>
+      <div class="field">
+        <label>ชื่อ Wi-Fi (SSID - 2.4GHz)</label>
+        <input id="wifiSsid" type="text" maxlength="32" placeholder="เช่น UTTC-COMTECH" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label>รหัสผ่าน Wi-Fi (เว้นว่างได้หากไม่มีรหัส)</label>
+        <input id="wifiPass" type="password" maxlength="64" placeholder="ไม่มีรหัสผ่านให้เว้นว่าง" autocomplete="new-password" />
+      </div>
+      <div class="field">
+        <label>ยืนยันรหัสผ่าน Wi-Fi อีกครั้ง</label>
+        <input id="wifiPassConfirm" type="password" maxlength="64" placeholder="กรอกรหัสผ่านให้ตรงกัน (หรือเว้นว่าง)" autocomplete="new-password" />
+      </div>
+      <label style="display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); cursor:pointer;">
+        <input type="checkbox" onchange="toggleShowWifiPass(this.checked)" />
+        แสดงรหัสผ่าน
+      </label>
+      <div id="wifiFeedback" style="font-size:12px; min-height:18px; color:var(--warning);"></div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+        <button class="btn" onclick="closeWifiModal()">ยกเลิก</button>
+        <button id="wifiSubmitBtn" class="btn btn-primary" onclick="submitWifiConfig()">ยืนยันและส่งไปบอร์ด</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Settings Modal -->
   <div id="settingsModal" class="modal-backdrop">
     <div class="modal">
@@ -755,6 +790,88 @@
       const key = localStorage.getItem(LS_KEY) || cfg.anonKey || '';
       const valid = url.startsWith('http') && key.length > 20 && !url.includes('YOUR_SUPABASE_URL');
       return { url, key, valid };
+    }
+
+    function openWifiModal() {
+      const lbl = document.getElementById('currentWifiLabel');
+      const cur = state.wifi_ssid || 'UTTC-COMTECH (ค่าเริ่มต้น)';
+      lbl.textContent = state.wifi_apply ? `${cur} (กำลังรอเปลี่ยน...)` : cur;
+      document.getElementById('wifiSsid').value = state.wifi_ssid || '';
+      document.getElementById('wifiPass').value = '';
+      document.getElementById('wifiPassConfirm').value = '';
+      document.getElementById('wifiFeedback').textContent = '';
+      document.getElementById('wifiModal').classList.add('open');
+    }
+
+    function closeWifiModal() {
+      document.getElementById('wifiModal').classList.remove('open');
+    }
+
+    function toggleShowWifiPass(show) {
+      const t = show ? 'text' : 'password';
+      document.getElementById('wifiPass').type = t;
+      document.getElementById('wifiPassConfirm').type = t;
+    }
+
+    async function submitWifiConfig() {
+      const ssid = document.getElementById('wifiSsid').value.trim();
+      const pass = document.getElementById('wifiPass').value;
+      const passConfirm = document.getElementById('wifiPassConfirm').value;
+      const fb = document.getElementById('wifiFeedback');
+      const btn = document.getElementById('wifiSubmitBtn');
+
+      if (!ssid) {
+        fb.style.color = 'var(--danger)';
+        fb.textContent = 'กรุณากรอกชื่อ Wi-Fi (SSID)';
+        return;
+      }
+      if (pass !== passConfirm) {
+        fb.style.color = 'var(--danger)';
+        fb.textContent = 'รหัสผ่านและยืนยันรหัสผ่านไม่ตรงกัน';
+        return;
+      }
+      if (pass.length > 0 && pass.length < 8) {
+        fb.style.color = 'var(--danger)';
+        fb.textContent = 'รหัสผ่าน Wi-Fi ต้องอย่างน้อย 8 ตัวอักษร (หรือเว้นว่างถ้าไม่มีรหัส)';
+        return;
+      }
+      const msg = pass
+        ? `ยืนยันให้บอร์ดเปลี่ยนไปเชื่อมต่อ Wi-Fi:\n"${ssid}" (มีรหัสผ่าน) ?`
+        : `ยืนยันให้บอร์ดเปลี่ยนไปเชื่อมต่อ Wi-Fi:\n"${ssid}" (ไม่มีรหัสผ่าน) ?`;
+      if (!confirm(msg)) return;
+
+      if (demoMode) {
+        state.wifi_ssid = ssid;
+        state.wifi_apply = false;
+        fb.style.color = 'var(--success)';
+        fb.textContent = 'โหมดจำลอง: บันทึกชื่อ Wi-Fi เรียบร้อย (ไม่ได้ส่งจริง)';
+        return;
+      }
+
+      btn.disabled = true;
+      fb.style.color = 'var(--cyan)';
+      fb.textContent = 'กำลังส่งคำสั่งเปลี่ยน Wi-Fi ผ่าน Supabase...';
+      try {
+        await sbFetch('device_state?id=eq.1', {
+          method: 'PATCH',
+          body: JSON.stringify({
+            wifi_ssid: ssid,
+            wifi_pass: pass,
+            wifi_apply: true,
+            updated_at: new Date().toISOString()
+          })
+        });
+        state.wifi_ssid = ssid;
+        state.wifi_apply = true;
+        document.getElementById('currentWifiLabel').textContent = `${ssid} (ส่งคำสั่งแล้ว รอบอร์ดเชื่อมต่อ...)`;
+        fb.style.color = 'var(--success)';
+        fb.textContent = 'ส่งคำสั่งแล้ว! บอร์ดจะดึงค่าภายใน 2-3 วินาทีและสลับไปต่อ Wi-Fi ใหม่';
+      } catch (err) {
+        fb.style.color = 'var(--danger)';
+        fb.textContent = 'ส่งคำสั่งไม่สำเร็จ: ' + err.message;
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     function openSettings() {
